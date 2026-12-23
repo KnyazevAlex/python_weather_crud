@@ -14,3 +14,5 @@ class CityWeather(BaseModel):
 @app.get('/')
 async def root():
     return {"message": "Hello World"}
+
+#Test line to check git authentication
