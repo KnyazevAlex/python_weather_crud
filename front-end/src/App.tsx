@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, useEffect} from 'react';
 import mountainSunset from './assets/mountain-sunset.jpg';
 import { Header } from './components/Header';
 import {
@@ -30,6 +30,21 @@ function App() {
   const [tempUnit, setTempUnit] = useState<'C' | 'F'>('C');
   const [windUnit, setWindUnit] = useState<'km/h' | 'mph'>('km/h');
 
+//fetch from FASTAPI
+
+useEffect(() => {
+
+  fetch('http://127.0.0.1:8000/')
+    .then((response) => response.json())
+    .then((data) => {
+      console.log(data);
+    })
+    .catch(err => {
+      throw new Error(`Error fetching data from FastAPI: ${err}`)
+    });
+
+}, []);
+
   const suggestions = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
     if (!trimmed) return CITIES;
@@ -57,7 +72,7 @@ function App() {
     setShowSuggestions(false);
   }
 
-  function handleSearchSubmit(event: FormEvent) {
+  function handleSearchSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (suggestions.length > 0) {
       selectCity(suggestions[0]);
