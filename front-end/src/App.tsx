@@ -58,17 +58,20 @@ function App() {
             : 'Error fetching data from FastAPI',
         );
       } 
-      // finally {
-      //   if (!controller.signal.aborted) {
-      //     setLoading(false);
-      //   }
-      // }
+      finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
     }
 
   useEffect(() => {
-
+    
     fetchCities();
-    // return () => controller.abort();
+    console.log('Cities:' + cities )
+    console.log('Selected city:' + selectedCity)
+    console.log(displayedHours)
+    return () => controller.abort();
   }, []);
 
   const suggestions = useMemo(() => {
@@ -80,6 +83,8 @@ function App() {
         city.region.toLowerCase().includes(trimmed),
     );
   }, [cities, query]);
+
+  console.log(suggestions)
 
   const displayedHours = useMemo(() => {
     if (!selectedCity) return [];
@@ -102,8 +107,11 @@ function App() {
     setShowSuggestions(false);
   }
 
-  function handleSearchSubmit(event: React.SubmitEvent<HTMLFormElement>) {
+  async function handleSearchSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    const req = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${query}&count=1`)
+    const res = await req.json()
+    console.log(res.results)
     if (suggestions.length > 0) {
       selectCity(suggestions[0]);
     }
@@ -196,8 +204,14 @@ function App() {
 
         {!loading && !error && selectedCity && (
           <>
+            
             <section className="glass-card hero-card" aria-label="Current weather">
+              
+              <h1 className=''>
+                  {selectedCity.name}
+              </h1>
               <div className="hero-primary">
+          
                 <ConditionIcon
                   condition={
                     selectedHourIndex === 0 || !activeHour
