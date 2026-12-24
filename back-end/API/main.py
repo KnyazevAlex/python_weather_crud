@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from uuid import uuid4
-from modules.weatherTypes import HourlyItem, DailyItem, CityWeather
+from modules.temp_data import CITIES
+
 
 app = FastAPI()
 
@@ -21,7 +21,4 @@ app.add_middleware(
 
 @app.get('/')
 async def root():
-    return {
-        "resposnse": "Hello from FastAPI!"
-    }
-
+    return CITIES

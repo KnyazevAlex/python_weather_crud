@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect} from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import mountainSunset from './assets/mountain-sunset.jpg';
 import { Header } from './components/Header';
 import {
@@ -13,7 +13,6 @@ import {
   WindIcon,
 } from './components/WeatherIcons';
 import {
-  CITIES,
   formatTemp,
   formatWind,
   type CityWeather,
@@ -21,7 +20,10 @@ import {
 import './App.css';
 
 function App() {
-  const [selectedCity, setSelectedCity] = useState<CityWeather>(CITIES[0]);
+  const [cities, setCities] = useState<CityWeather[]>([]);
+  const [selectedCity, setSelectedCity] = useState<CityWeather | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [selectedHourIndex, setSelectedHourIndex] = useState(0);
@@ -30,40 +32,68 @@ function App() {
   const [tempUnit, setTempUnit] = useState<'C' | 'F'>('C');
   const [windUnit, setWindUnit] = useState<'km/h' | 'mph'>('km/h');
 
-//fetch from FASTAPI
+  const controller = new AbortController();
+  
+  async function fetchCities() {
+      try {
+        setLoading(true);
+        setError(null);
+        const response = await fetch('http://127.0.0.1:8000/', {
+          
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status} ${response.statusText}`);
+        }
+        const data: CityWeather[] = await response.json();
 
-useEffect(() => {
+       
+        setCities(data);
+        setSelectedCity(data[0]);
+        setLoading(false)
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setError(
+          err instanceof Error
+            ? `Error fetching data from FastAPI: ${err.message}`
+            : 'Error fetching data from FastAPI',
+        );
+      } 
+      // finally {
+      //   if (!controller.signal.aborted) {
+      //     setLoading(false);
+      //   }
+      // }
+    }
 
-  fetch('http://127.0.0.1:8000/')
-    .then((response) => response.json())
-    .then((data) => {
-      console.log(data);
-    })
-    .catch(err => {
-      throw new Error(`Error fetching data from FastAPI: ${err}`)
-    });
+  useEffect(() => {
 
-}, []);
+    fetchCities();
+    // return () => controller.abort();
+  }, []);
 
   const suggestions = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
-    if (!trimmed) return CITIES;
-    return CITIES.filter(
+    if (!trimmed) return cities;
+    return cities.filter(
       (city) =>
         city.name.toLowerCase().includes(trimmed) ||
         city.region.toLowerCase().includes(trimmed),
     );
-  }, [query]);
+  }, [cities, query]);
 
-  const displayedHours = showAllHours
-    ? selectedCity.hourly
-    : selectedCity.hourly.slice(0, 7);
+  const displayedHours = useMemo(() => {
+    if (!selectedCity) return [];
+    return showAllHours ? selectedCity.hourly : selectedCity.hourly.slice(0, 7);
+  }, [selectedCity, showAllHours]);
 
-  const displayedDays = showAllDays
-    ? selectedCity.daily
-    : selectedCity.daily.slice(0, 5);
+  const displayedDays = useMemo(() => {
+    if (!selectedCity) return [];
+    return showAllDays ? selectedCity.daily : selectedCity.daily.slice(0, 5);
+  }, [selectedCity, showAllDays]);
 
-  const activeHour = selectedCity.hourly[selectedHourIndex] ?? selectedCity.hourly[0];
+  const activeHour = selectedCity
+    ? selectedCity.hourly[selectedHourIndex] ?? selectedCity.hourly[0]
+    : null;
 
   function selectCity(city: CityWeather) {
     setSelectedCity(city);
@@ -146,130 +176,160 @@ useEffect(() => {
           </form>
         </section>
 
-        <section className="glass-card hero-card" aria-label="Current weather">
-          <div className="hero-primary">
-            <ConditionIcon
-              condition={selectedHourIndex === 0 ? selectedCity.current.condition : activeHour.condition}
-              className="hero-icon"
-            />
-            <div className="hero-temp-block">
-              <h1 className="hero-temp">
-                {formatTemp(
-                  selectedHourIndex === 0 ? selectedCity.current.tempC : activeHour.tempC,
-                  tempUnit,
-                )}
-                °{tempUnit}
-              </h1>
-              <p className="hero-condition">
-                {selectedHourIndex === 0 ? selectedCity.current.label : activeHour.label}
-              </p>
-            </div>
-          </div>
+        {loading && (
+          <section className="glass-card hero-card" aria-label="Loading weather">
+            <p className="hero-condition">Loading weather data...</p>
+          </section>
+        )}
 
-          <div className="hero-divider" aria-hidden="true" />
+        {!loading && error && (
+          <section className="glass-card hero-card" role="alert">
+            <p className="hero-condition">{error}</p>
+          </section>
+        )}
 
-          <div className="hero-metrics">
-            <div className="metric-item">
-              <HumidityIcon className="metric-icon" />
-              <div className="metric-text">
-                <span className="metric-label">Humidity</span>
-                <span className="metric-value">{selectedCity.current.humidity}%</span>
-              </div>
-            </div>
+        {!loading && !error && !selectedCity && (
+          <section className="glass-card hero-card" aria-label="No weather data">
+            <p className="hero-condition">No weather data available.</p>
+          </section>
+        )}
 
-            <div className="metric-item">
-              <WindIcon className="metric-icon" />
-              <div className="metric-text">
-                <span className="metric-label">Wind Speed</span>
-                <span className="metric-value">
-                  {formatWind(selectedCity.current.windKmh, windUnit)}
-                </span>
-              </div>
-            </div>
-
-            <div className="metric-item">
-              <SunriseIcon className="metric-icon" />
-              <div className="metric-text">
-                <span className="metric-label">Sunrise</span>
-                <span className="metric-value">{selectedCity.current.sunrise}</span>
-              </div>
-            </div>
-
-            <div className="metric-item">
-              <SunsetIcon className="metric-icon" />
-              <div className="metric-text">
-                <span className="metric-label">Sunset</span>
-                <span className="metric-value">{selectedCity.current.sunset}</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="glass-card forecast-card" aria-label="Hourly forecast">
-          <div className="forecast-header">
-            <div className="forecast-title-group">
-              <ClockIcon className="forecast-header-icon" />
-              <h2 className="forecast-title">Hourly Forecast</h2>
-            </div>
-            <button
-              type="button"
-              className="see-more-btn"
-              onClick={() => setShowAllHours((prev) => !prev)}
-            >
-              <span>{showAllHours ? 'Show less' : 'See more'}</span>
-              <ArrowRightIcon className="see-more-arrow" />
-            </button>
-          </div>
-
-          <div className="hourly-strip">
-            {displayedHours.map((item, idx) => (
-              <button
-                key={item.time}
-                type="button"
-                className={`hourly-item${idx === selectedHourIndex ? ' is-selected' : ''}`}
-                onClick={() => setSelectedHourIndex(idx)}
-                aria-pressed={idx === selectedHourIndex}
-              >
-                <span className="hourly-time">{item.time}</span>
-                <ConditionIcon condition={item.condition} className="hourly-icon" />
-                <span className="hourly-temp">{formatTemp(item.tempC, tempUnit)}°</span>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="glass-card forecast-card" aria-label="5-Day forecast">
-          <div className="forecast-header">
-            <div className="forecast-title-group">
-              <CalendarIcon className="forecast-header-icon" />
-              <h2 className="forecast-title">
-                {showAllDays ? '7-Day Forecast' : '5-Day Forecast'}
-              </h2>
-            </div>
-            <button
-              type="button"
-              className="see-more-btn"
-              onClick={() => setShowAllDays((prev) => !prev)}
-            >
-              <span>{showAllDays ? 'Show less' : 'See more'}</span>
-              <ArrowRightIcon className="see-more-arrow" />
-            </button>
-          </div>
-
-          <div className={`daily-grid${showAllDays ? ' is-expanded' : ''}`}>
-            {displayedDays.map((day) => (
-              <div key={day.day} className="daily-item">
-                <span className="daily-day">{day.day}</span>
-                <ConditionIcon condition={day.condition} className="daily-icon" />
-                <div className="daily-temps">
-                  <span className="daily-high">{formatTemp(day.highC, tempUnit)}°</span>
-                  <span className="daily-slash">/</span>
-                  <span className="daily-low">{formatTemp(day.lowC, tempUnit)}°</span>
+        {!loading && !error && selectedCity && (
+          <>
+            <section className="glass-card hero-card" aria-label="Current weather">
+              <div className="hero-primary">
+                <ConditionIcon
+                  condition={
+                    selectedHourIndex === 0 || !activeHour
+                      ? selectedCity.current.condition
+                      : activeHour.condition
+                  }
+                  className="hero-icon"
+                />
+                <div className="hero-temp-block">
+                  <h1 className="hero-temp">
+                    {formatTemp(
+                      selectedHourIndex === 0 || !activeHour
+                        ? selectedCity.current.tempC
+                        : activeHour.temperature,
+                      tempUnit,
+                    )}
+                    °{tempUnit}
+                  </h1>
+                  <p className="hero-condition">
+                    {selectedHourIndex === 0 || !activeHour
+                      ? selectedCity.current.label
+                      : activeHour.label}
+                  </p>
                 </div>
               </div>
-            ))}
-          </div>
-        </section>
+
+              <div className="hero-divider" aria-hidden="true" />
+
+              <div className="hero-metrics">
+                <div className="metric-item">
+                  <HumidityIcon className="metric-icon" />
+                  <div className="metric-text">
+                    <span className="metric-label">Humidity</span>
+                    <span className="metric-value">{selectedCity.current.humidity}%</span>
+                  </div>
+                </div>
+
+                <div className="metric-item">
+                  <WindIcon className="metric-icon" />
+                  <div className="metric-text">
+                    <span className="metric-label">Wind Speed</span>
+                    <span className="metric-value">
+                      {formatWind(selectedCity.current.windKmh, windUnit)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="metric-item">
+                  <SunriseIcon className="metric-icon" />
+                  <div className="metric-text">
+                    <span className="metric-label">Sunrise</span>
+                    <span className="metric-value">{selectedCity.current.sunrise}</span>
+                  </div>
+                </div>
+
+                <div className="metric-item">
+                  <SunsetIcon className="metric-icon" />
+                  <div className="metric-text">
+                    <span className="metric-label">Sunset</span>
+                    <span className="metric-value">{selectedCity.current.sunset}</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className="glass-card forecast-card" aria-label="Hourly forecast">
+              <div className="forecast-header">
+                <div className="forecast-title-group">
+                  <ClockIcon className="forecast-header-icon" />
+                  <h2 className="forecast-title">Hourly Forecast</h2>
+                </div>
+                <button
+                  type="button"
+                  className="see-more-btn"
+                  onClick={() => setShowAllHours((prev) => !prev)}
+                >
+                  <span>{showAllHours ? 'Show less' : 'See more'}</span>
+                  <ArrowRightIcon className="see-more-arrow" />
+                </button>
+              </div>
+
+              <div className="hourly-strip">
+                {displayedHours.map((item, idx) => (
+                  <button
+                    key={item.time}
+                    type="button"
+                    className={`hourly-item${idx === selectedHourIndex ? ' is-selected' : ''}`}
+                    onClick={() => setSelectedHourIndex(idx)}
+                    aria-pressed={idx === selectedHourIndex}
+                  >
+                    <span className="hourly-time">{item.time}</span>
+                    <ConditionIcon condition={item.condition} className="hourly-icon" />
+                    <span className="hourly-temp">{formatTemp(item.temperature, tempUnit)}°</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section className="glass-card forecast-card" aria-label="5-Day forecast">
+              <div className="forecast-header">
+                <div className="forecast-title-group">
+                  <CalendarIcon className="forecast-header-icon" />
+                  <h2 className="forecast-title">
+                    {showAllDays ? '7-Day Forecast' : '5-Day Forecast'}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  className="see-more-btn"
+                  onClick={() => setShowAllDays((prev) => !prev)}
+                >
+                  <span>{showAllDays ? 'Show less' : 'See more'}</span>
+                  <ArrowRightIcon className="see-more-arrow" />
+                </button>
+              </div>
+
+              <div className={`daily-grid${showAllDays ? ' is-expanded' : ''}`}>
+                {displayedDays.map((day) => (
+                  <div key={day.date} className="daily-item">
+                    <span className="daily-day">{day.date}</span>
+                    <ConditionIcon condition={day.condition} className="daily-icon" />
+                    <div className="daily-temps">
+                      <span className="daily-high">{formatTemp(day.highC, tempUnit)}°</span>
+                      <span className="daily-slash">/</span>
+                      <span className="daily-low">{formatTemp(day.lowC, tempUnit)}°</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
       </main>
     </div>
   );
