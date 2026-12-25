@@ -38,6 +38,16 @@ export interface CityWeather {
   daily: DailyItem[];
 }
 
+export type CitySuggestion = {
+  id: number;
+  name: string;
+  // region: string; // e.g. "California, United States"
+  latitude: number;
+  longitude: number;
+  location: string
+};
+
+export type City = {name: string}
 
 export function formatTemp(tempC: number, unit: 'C' | 'F'): number {
   return unit === 'C' ? Math.round(tempC) : Math.round((tempC * 9) / 5 + 32);

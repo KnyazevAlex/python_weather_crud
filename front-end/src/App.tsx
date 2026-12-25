@@ -16,12 +16,14 @@ import {
   formatTemp,
   formatWind,
   type CityWeather,
+  type CitySuggestion,
 } from './data/weatherData';
 import './App.css';
 
 function App() {
   const [cities, setCities] = useState<CityWeather[]>([]);
   const [selectedCity, setSelectedCity] = useState<CityWeather | null>(null);
+  const [suggestions, setSuggestions] = useState<CitySuggestion[] | null>(null)
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -32,59 +34,102 @@ function App() {
   const [tempUnit, setTempUnit] = useState<'C' | 'F'>('C');
   const [windUnit, setWindUnit] = useState<'km/h' | 'mph'>('km/h');
 
-  const controller = new AbortController();
+
   
-  async function fetchCities() {
-      try {
-        setLoading(true);
-        setError(null);
-        const response = await fetch('http://127.0.0.1:8000/', {
+  // async function fetchCities() {
+
+  //   const controller = new AbortController();
+
+  //     try {
+  //       setLoading(true);
+  //       setError(null);
+  //       const response = await fetch('http://127.0.0.1:8000/', {
           
-        });
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status} ${response.statusText}`);
-        }
-        const data: CityWeather[] = await response.json();
+  //       });
+  //       if (!response.ok) {
+  //         throw new Error(`HTTP ${response.status} ${response.statusText}`);
+  //       }
+  //       const data: CityWeather[] = await response.json();
 
        
-        setCities(data);
-        setSelectedCity(data[0]);
-        setLoading(false)
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-        setError(
-          err instanceof Error
-            ? `Error fetching data from FastAPI: ${err.message}`
-            : 'Error fetching data from FastAPI',
-        );
-      } 
-      finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    }
+  //       setCities(data);
+  //       setSelectedCity(data[0]);
+  //       setLoading(false)
+  //     } catch (err) {
+  //       if (err instanceof DOMException && err.name === 'AbortError') return;
+  //       setError(
+  //         err instanceof Error
+  //           ? `Error fetching data from FastAPI: ${err.message}`
+  //           : 'Error fetching data from FastAPI',
+  //       );
+  //     } 
+  //     finally {
+  //       if (!controller.signal.aborted) {
+  //         setLoading(false);
+  //       }
+  //     }
+  //    return () => controller.abort();
+  //   }
+
+  //   useEffect(() => {
+      
+  //     fetchCities();
+  //     console.log('Cities:' + cities )
+  //     console.log('Selected city:' + selectedCity)
+  //     console.log(displayedHours)
+    
+  //   }, []);
 
   useEffect(() => {
+
+  const trimmed = query.trim();
+
+  if(trimmed.length < 2){
+      setSuggestions([]);
+      return
+  }
+
+  const controller = new AbortController();
+
+  const timeoutId = setTimeout(async() =>{
+
+    try {
+
+      const req = await fetch(`http://127.0.0.1:8000/suggestions/?name=${trimmed}&count=3`, {signal: controller.signal})
+
+      if(!req.ok) throw new Error('Response unsuccessful!')
+
+      else{
+      
+      const res: CitySuggestion[] = await req.json()
+
+      console.log('Res', res)
+
+      setSuggestions(res)
+
+      }
+
+    }
+
+  catch(err){
+
+    if (!(err instanceof Error && err.name === 'AbortError')) {
+        setSuggestions([]);
+    }
+    else{
+      return
+    }
     
-    fetchCities();
-    console.log('Cities:' + cities )
-    console.log('Selected city:' + selectedCity)
-    console.log(displayedHours)
-    return () => controller.abort();
-  }, []);
+    
+  }
+}, 300)
+ 
+return () => {
+  clearTimeout(timeoutId);
+  controller.abort();
+}
 
-  const suggestions = useMemo(() => {
-    const trimmed = query.trim().toLowerCase();
-    if (!trimmed) return cities;
-    return cities.filter(
-      (city) =>
-        city.name.toLowerCase().includes(trimmed) ||
-        city.region.toLowerCase().includes(trimmed),
-    );
-  }, [cities, query]);
-
-  console.log(suggestions)
+ },[query])
 
   const displayedHours = useMemo(() => {
     if (!selectedCity) return [];
@@ -109,12 +154,10 @@ function App() {
 
   async function handleSearchSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const req = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${query}&count=1`)
+    const req = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=37.7749&longitude=-122.4194&current=temperature_2m,relative_humidity_2m,is_day,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&temperature_unit=celsius&wind_speed_unit=kmh&timezone=auto&forecast_days=7`)
     const res = await req.json()
     console.log(res.results)
-    if (suggestions.length > 0) {
-      selectCity(suggestions[0]);
-    }
+  
   }
 
   return (
@@ -160,27 +203,33 @@ function App() {
               </button>
             </div>
 
-            {showSuggestions && query.trim().length > 0 && suggestions.length > 0 && (
+            {suggestions && query.trim().length > 0 && suggestions && suggestions.length > 0 && (
               <ul className="search-suggestions" role="listbox" aria-label="City suggestions">
-                {suggestions.map((city) => (
-                  <li key={city.id}>
+                {suggestions.map((s) => (
+        
+                  <li key={s.id}>
                     <button
                       type="button"
+                      data-latitude={s.latitude}
+                      data-longitude={s.longitude}
                       className="search-suggestion-btn"
                       onMouseDown={(e) => {
                         e.preventDefault();
-                        selectCity(city);
+                        const lat = e.currentTarget.getAttribute('data-latitude')
+                        const long = e.currentTarget.getAttribute('data-longitude')
+                        console.log(lat, long)
+                        
                       }}
                     >
-                      <span className="suggestion-name">{city.name}</span>
+                       <span className="suggestion-name">{s.name}</span>
                       <span className="suggestion-meta">
-                        {city.region} · {formatTemp(city.current.tempC, tempUnit)}°{tempUnit}
-                      </span>
+                        <p>{s.location ?? s.location }</p>
+                      </span> 
                     </button>
                   </li>
                 ))}
               </ul>
-            )}
+            )}  
           </form>
         </section>
 
