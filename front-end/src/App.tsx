@@ -36,49 +36,49 @@ function App() {
 
 
   
-  // async function fetchCities() {
+  async function fetchCities(lat: number, long: number) {
 
-  //   const controller = new AbortController();
+    const controller = new AbortController();
 
-  //     try {
-  //       setLoading(true);
-  //       setError(null);
-  //       const response = await fetch('http://127.0.0.1:8000/', {
-          
-  //       });
-  //       if (!response.ok) {
-  //         throw new Error(`HTTP ${response.status} ${response.statusText}`);
-  //       }
-  //       const data: CityWeather[] = await response.json();
+      try {
+        setLoading(true);
+        setError(null);
+        const response = await fetch(`http://127.0.0.1:8000/weather/city?$lat=${lat}&long=${long}`, {
+           signal: controller.signal
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status} ${response.statusText}`);
+        }
+        const data: CityWeather[] = await response.json();
 
        
-  //       setCities(data);
-  //       setSelectedCity(data[0]);
-  //       setLoading(false)
-  //     } catch (err) {
-  //       if (err instanceof DOMException && err.name === 'AbortError') return;
-  //       setError(
-  //         err instanceof Error
-  //           ? `Error fetching data from FastAPI: ${err.message}`
-  //           : 'Error fetching data from FastAPI',
-  //       );
-  //     } 
-  //     finally {
-  //       if (!controller.signal.aborted) {
-  //         setLoading(false);
-  //       }
-  //     }
-  //    return () => controller.abort();
-  //   }
+        setCities(data);
+        setSelectedCity(data[0]);
+        setLoading(false)
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setError(
+          err instanceof Error
+            ? `Error fetching data from FastAPI: ${err.message}`
+            : 'Error fetching data from FastAPI',
+        );
+      } 
+      finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+     return () => controller.abort();
+    }
 
-  //   useEffect(() => {
+    useEffect(() => {
       
-  //     fetchCities();
-  //     console.log('Cities:' + cities )
-  //     console.log('Selected city:' + selectedCity)
-  //     console.log(displayedHours)
+      // fetchCities();
+      console.log('Cities:' + cities )
+      console.log('Selected city:' + selectedCity)
+      console.log(displayedHours)
     
-  //   }, []);
+    }, []);
 
   useEffect(() => {
 
